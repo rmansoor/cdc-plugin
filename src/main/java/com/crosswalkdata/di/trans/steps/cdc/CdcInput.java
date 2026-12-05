@@ -50,6 +50,14 @@ public class CdcInput extends BaseStep implements StepInterface {
   public boolean init( StepMetaInterface smi, StepDataInterface sdi ) {
     meta = (CdcInputMeta) smi;
     data = (CdcInputData) sdi;
+    // License gate first: no connection, request or other side effect happens before it allows the run.
+    try {
+      PluginLicense.require( getStepname() );
+    } catch ( org.pentaho.di.core.exception.KettleException denied ) {
+      logError( denied.getMessage() );
+      setErrors( 1 );
+      return false;
+    }
     if ( !super.init( smi, sdi ) ) {
       return false;
     }

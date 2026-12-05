@@ -254,6 +254,13 @@ public class CdcInputDialog extends BaseStepDialog implements StepDialogInterfac
 
   /** Lists the columns of the first configured table, read over JDBC. */
   private void getFields() {
+    try {
+      // Get fields connects to the database to read a table's columns, so it needs the license like a run.
+      com.crosswalkdata.di.trans.steps.cdc.PluginLicense.require( wStepname.getText() );
+    } catch ( Exception e ) {
+      new ErrorDialog( shell, msg( "CdcInputDialog.Shell.Title" ), e.getMessage(), e );
+      return;
+    }
     CdcInputMeta meta = new CdcInputMeta();
     meta.setDefault();
     getInfo( meta );
