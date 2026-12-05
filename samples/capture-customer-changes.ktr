@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<transformation>
+  <info>
+    <name>Capture customer changes (CDC)</name>
+    <description>Streams inserts, updates and deletes of public.customers from PostgreSQL's write-ahead log.</description>
+    <extended_description/>
+    <trans_version/>
+    <trans_type>Normal</trans_type>
+    <parameters><parameter><name>CDC_HOST</name><default_value>localhost</default_value><description/></parameter><parameter><name>CDC_PORT</name><default_value>5432</default_value><description/></parameter><parameter><name>CDC_PASSWORD</name><default_value/><description/></parameter></parameters>
+    <size_rowset>10000</size_rowset>
+  </info>
+  <notepads>
+    <notepad>
+      <note>Capture customer changes (CDC Input, Debezium)
+
+Reads changes from PostgreSQL's write-ahead log (logical replication, no triggers or
+timestamp columns needed). The first run snapshots existing rows (cdc_op = SNAPSHOT); later runs emit only what changed
+since the last run (INSERT / UPDATE / DELETE), resuming from state/customers.offsets. The run ends after 8 s without changes.
+Parameters: CDC_HOST, CDC_PORT, CDC_PASSWORD.</note>
+      <xloc>40</xloc><yloc>220</yloc><width>760</width><heigth>100</heigth>
+      <fontname/><fontsize>-1</fontsize><fontbold>N</fontbold><fontitalic>N</fontitalic>
+      <fontcolorred>14</fontcolorred><fontcolorgreen>58</fontcolorgreen><fontcolorblue>90</fontcolorblue>
+      <backgroundcolorred>201</backgroundcolorred><backgroundcolorgreen>232</backgroundcolorgreen><backgroundcolorblue>251</backgroundcolorblue>
+      <bordercolorred>14</bordercolorred><bordercolorgreen>58</bordercolorgreen><bordercolorblue>90</bordercolorblue>
+      <drawshadow>Y</drawshadow>
+    </notepad>
+  </notepads>
+  <order>
+    <hop><from>Read customer changes</from><to>Write changes (CSV)</to><enabled>Y</enabled></hop>
+  </order>
+  <step>
+    <name>Read customer changes</name>
+    <type>CdcInput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <connector>POSTGRES</connector>
+    <host>${CDC_HOST}</host>
+    <port>${CDC_PORT}</port>
+    <database>shop</database>
+    <user>cdc</user>
+    <password>${CDC_PASSWORD}</password>
+    <tables>public.customers</tables>
+    <snapshot_mode>INITIAL</snapshot_mode>
+    <offset_file>${Internal.Entry.Current.Directory}/state/customers.offsets</offset_file>
+    <slot_name>pdi_customers</slot_name>
+    <publication_name>pdi_customers</publication_name>
+    <idle_seconds>8</idle_seconds>
+    <max_events/>
+    <operation_field>cdc_op</operation_field>
+    <table_field>cdc_table</table_field>
+    <timestamp_field>cdc_ts</timestamp_field>
+    <position_field>cdc_position</position_field>
+    <properties/>
+    <fields><field><name>id</name><column>id</column><type>Integer</type><format/></field><field><name>name</name><column>name</column><type>String</type><format/></field><field><name>email</name><column>email</column><type>String</type><format/></field><field><name>credit_limit</name><column>credit_limit</column><type>BigNumber</type><format/></field><field><name>active</name><column>active</column><type>Boolean</type><format/></field><field><name>signup_date</name><column>signup_date</column><type>Date</type><format>yyyy-MM-dd</format></field><field><name>updated_at</name><column>updated_at</column><type>Timestamp</type><format>yyyy-MM-dd HH:mm:ss.SSS</format></field><field><name>updated_tz</name><column>updated_tz</column><type>Timestamp</type><format>yyyy-MM-dd HH:mm:ss.SSS</format></field></fields>
+    <GUI><xloc>40</xloc><yloc>100</yloc><draw>Y</draw></GUI>
+  </step>
+  <step>
+    <name>Write changes (CSV)</name>
+    <type>TextFileOutput</type>
+    <description/>
+    <distribute>Y</distribute>
+    <custom_distribution/>
+    <copies>1</copies>
+    <partitioning><method>none</method><schema_name/></partitioning>
+    <separator>,</separator>
+    <enclosure>"</enclosure>
+    <enclosure_forced>N</enclosure_forced>
+    <enclosure_fix_disabled>N</enclosure_fix_disabled>
+    <header>Y</header>
+    <footer>N</footer>
+    <format>UNIX</format>
+    <compression>None</compression>
+    <encoding>UTF-8</encoding>
+    <endedLine/>
+    <fileNameInField>N</fileNameInField>
+    <fileNameField/>
+    <create_parent_folder>Y</create_parent_folder>
+    <file>
+      <name>${Internal.Entry.Current.Directory}/output/customer_changes</name>
+      <is_command>N</is_command>
+      <servlet_output>N</servlet_output>
+      <do_not_open_new_file_init>Y</do_not_open_new_file_init>
+      <extention>csv</extention>
+      <append>N</append>
+      <split>N</split>
+      <haspartno>N</haspartno>
+      <add_date>N</add_date>
+      <add_time>N</add_time>
+      <SpecifyFormat>N</SpecifyFormat>
+      <date_time_format/>
+      <add_to_result_filenames>Y</add_to_result_filenames>
+      <pad>N</pad>
+      <fast_dump>N</fast_dump>
+      <splitevery>0</splitevery>
+    </file>
+    <fields>
+      <field><name>id</name><type>Integer</type><format/><currency/><decimal>.</decimal><group/><nullif/><trim_type>both</trim_type><length>-1</length><precision>-1</precision></field>
+      <field><name>name</name><type>String</type><format/><currency/><decimal>.</decimal><group/><nullif/><trim_type>both</trim_type><length>-1</length><precision>-1</precision></field>
+      <field><name>email</name><type>String</type><format/><currency/><decimal>.</decimal><group/><nullif/><trim_type>both</trim_type><length>-1</length><precision>-1</precision></field>
+      <field><name>credit_limit</name><type>BigNumber</type><format/><currency/><decimal>.</decimal><group/><nullif/><trim_type>both</trim_type><length>-1</length><precision>-1</precision></field>
+      <field><name>active</name><type>Boolean</type><format/><currency/><decimal>.</decimal><group/><nullif/><trim_type>both</trim_type><length>-1</length><precision>-1</precision></field>
+      <field><name>signup_date</name><type>Date</type><format>yyyy-MM-dd</format><currency/><decimal>.</decimal><group/><nullif/><trim_type>both</trim_type><length>-1</length><precision>-1</precision></field>
+      <field><name>updated_at</name><type>Timestamp</type><format>yyyy-MM-dd HH:mm:ss.SSS</format><currency/><decimal>.</decimal><group/><nullif/><trim_type>both</trim_type><length>-1</length><precision>-1</precision></field>
+      <field><name>updated_tz</name><type>Timestamp</type><format>yyyy-MM-dd HH:mm:ss.SSS</format><currency/><decimal>.</decimal><group/><nullif/><trim_type>both</trim_type><length>-1</length><precision>-1</precision></field>
+      <field><name>cdc_op</name><type>String</type><format/><currency/><decimal>.</decimal><group/><nullif/><trim_type>both</trim_type><length>-1</length><precision>-1</precision></field>
+      <field><name>cdc_table</name><type>String</type><format/><currency/><decimal>.</decimal><group/><nullif/><trim_type>both</trim_type><length>-1</length><precision>-1</precision></field>
+      <field><name>cdc_ts</name><type>Timestamp</type><format>yyyy-MM-dd HH:mm:ss</format><currency/><decimal>.</decimal><group/><nullif/><trim_type>both</trim_type><length>-1</length><precision>-1</precision></field>
+      <field><name>cdc_position</name><type>String</type><format/><currency/><decimal>.</decimal><group/><nullif/><trim_type>both</trim_type><length>-1</length><precision>-1</precision></field>
+    </fields>
+    <GUI><xloc>260</xloc><yloc>100</yloc><draw>Y</draw></GUI>
+  </step>
+</transformation>
