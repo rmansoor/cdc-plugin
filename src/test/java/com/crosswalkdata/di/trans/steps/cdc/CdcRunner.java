@@ -102,11 +102,42 @@ final class CdcRunner {
 
   /** Runs SQL statements over JDBC with a driver bundled for Debezium. */
   static void sql( String driver, String url, String user, String password, String... statements ) throws Exception {
+    try ( Connection c = connect( driver, url, user, password, 0 ); Statement s = c.createStatement() ) {
+      for ( String statement : statements ) {
+        s.execute( statement );
+      }
+    }
+  }
+
+  /**
+   * Connects, retrying for up to {@code waitSeconds} while a freshly started database container is still coming up.
+   */
+  static Connection connect( String driver, String url, String user, String password, int waitSeconds )
+    throws Exception {
     Properties p = new Properties();
     p.setProperty( "user", user );
     p.setProperty( "password", password );
     Driver d = (Driver) Class.forName( driver ).getDeclaredConstructor().newInstance();
-    try ( Connection c = d.connect( url, p ); Statement s = c.createStatement() ) {
+    long until = System.currentTimeMillis() + waitSeconds * 1000L;
+    while ( true ) {
+      try {
+        Connection c = d.connect( url, p );
+        if ( c != null ) {
+          return c;
+        }
+        throw new java.sql.SQLException( "No driver accepted " + url );
+      } catch ( java.sql.SQLException e ) {
+        if ( System.currentTimeMillis() > until ) {
+          throw e;
+        }
+        Thread.sleep( 2000 );
+      }
+    }
+  }
+
+  /** Runs admin statements one by one, ignoring none: each must be safe to repeat (IF NOT EXISTS). */
+  static void admin( String driver, String url, String user, String password, String... statements ) throws Exception {
+    try ( Connection c = connect( driver, url, user, password, 120 ); Statement s = c.createStatement() ) {
       for ( String statement : statements ) {
         s.execute( statement );
       }

@@ -74,21 +74,16 @@ positions; an idle run captures nothing.
 
 ## Tests
 
-`mvn package` runs the parser, configuration and license tests. The database tests run against local containers
-when their port is given:
+`mvn package` runs the parser, configuration and license tests. The database tests run against throwaway local
+containers when their port is given; with the admin password they create the user, database, table and (SQL Server)
+CDC capture themselves:
 
 ```bash
-# MySQL 8
-docker run -d --name pdi-cdc-mysql -e MYSQL_ROOT_PASSWORD=rootpass -e MYSQL_DATABASE=shop -e MYSQL_USER=cdc \
-  -e MYSQL_PASSWORD=cdcpass -p 127.0.0.1:13306:3306 mysql:8.0 --server-id=1 --log-bin=mysql-bin --binlog-format=ROW
-# then as root: GRANT SELECT, RELOAD, SHOW DATABASES, REPLICATION SLAVE, REPLICATION CLIENT ON *.* TO 'cdc'@'%';
-# and create shop.customers (columns in MySqlCdcIT)
-
-# SQL Server 2022 (on Apple silicon add --platform linux/amd64)
+docker run -d --name pdi-cdc-mysql -e MYSQL_ROOT_PASSWORD=rootpass -p 127.0.0.1:13306:3306 mysql:8.0 --server-id=1
+# on Apple silicon add --platform linux/amd64 (about 1.5 GB, emulated)
 docker run -d --name pdi-cdc-mssql -e ACCEPT_EULA=Y -e 'MSSQL_SA_PASSWORD=<sa password>' -e MSSQL_AGENT_ENABLED=true \
   -p 127.0.0.1:11433:1433 mcr.microsoft.com/mssql/server:2022-latest
-# then create database shop, login/user pdi (db_owner), dbo.customers (columns in SqlServerCdcIT),
-# EXEC sys.sp_cdc_enable_db; EXEC sys.sp_cdc_enable_table @source_schema='dbo', @source_name='customers', @role_name=NULL;
 
-mvn test '-Dtest=*Test,*IT' -Dcdc.mysql.port=13306 -Dcdc.mssql.port=11433 [-Dcdc.pg.port=5433]
+mvn test '-Dtest=*Test,*IT' -Dcdc.mysql.port=13306 -Dcdc.mysql.rootPassword=rootpass \
+  -Dcdc.mssql.port=11433 '-Dcdc.mssql.saPassword=<sa password>'   # and/or -Dcdc.pg.port=5433
 ```

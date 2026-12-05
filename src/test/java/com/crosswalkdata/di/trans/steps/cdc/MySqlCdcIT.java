@@ -15,7 +15,9 @@ import static org.junit.Assert.assertEquals;
 
 /**
  * CDC Input end to end on MySQL 8: Get fields, the initial snapshot, then an insert, an update and a delete in commit
- * order, and an idle run. Runs only when -Dcdc.mysql.port points at the test database (see README).
+ * order, and an idle run. Runs only when -Dcdc.mysql.port points at the test database (see README). With
+ * -Dcdc.mysql.rootPassword it first creates the user, database and table itself, so a bare mysql:8 container is
+ * enough.
  */
 @FixMethodOrder( MethodSorters.NAME_ASCENDING )
 public class MySqlCdcIT {
@@ -29,6 +31,18 @@ public class MySqlCdcIT {
     String port = System.getProperty( "cdc.mysql.port" );
     Assume.assumeTrue( port != null );
     url = "jdbc:mysql://127.0.0.1:" + port + "/shop?allowPublicKeyRetrieval=true&useSSL=false";
+    String root = System.getProperty( "cdc.mysql.rootPassword" );
+    if ( root != null ) {
+      CdcRunner.admin( DRIVER, "jdbc:mysql://127.0.0.1:" + port + "/?allowPublicKeyRetrieval=true&useSSL=false",
+        "root", root,
+        "CREATE USER IF NOT EXISTS 'cdc'@'%' IDENTIFIED BY 'cdcpass'",
+        "GRANT SELECT, RELOAD, SHOW DATABASES, REPLICATION SLAVE, REPLICATION CLIENT ON *.* TO 'cdc'@'%'",
+        "CREATE DATABASE IF NOT EXISTS shop",
+        "GRANT ALL PRIVILEGES ON shop.* TO 'cdc'@'%'", // only so the test can write its rows; capture needs the above
+        "CREATE TABLE IF NOT EXISTS shop.customers (id INT PRIMARY KEY, name VARCHAR(100), email VARCHAR(200), "
+          + "credit_limit DECIMAL(12,2), active BOOLEAN, signup_date DATE, updated_at DATETIME(3), "
+          + "updated_tz TIMESTAMP(3) NULL)" );
+    }
     CdcRunner.sql( DRIVER, url, "cdc", "cdcpass",
       "DELETE FROM customers",
       "INSERT INTO customers VALUES (1, 'Ada', 'ada@example.com', 1500.25, true, '2024-03-10', "
@@ -75,7 +89,8 @@ public class MySqlCdcIT {
     assertEquals( 0, new BigDecimal( "2000.75" ).compareTo( (BigDecimal) rows.get( 1 ).get( "credit_limit" ) ) );
     assertEquals( "Grace", rows.get( 2 ).get( "name" ) ); // a delete carries the old row
     String position = (String) rows.get( 0 ).get( "cdc_position" );
-    assertEquals( position, true, position != null && position.matches( "mysql-bin\\.\\d+:\\d+" ) );
+    // binlog file:position, for example binlog.000002:3967 or mysql-bin.000003:157
+    assertEquals( position, true, position != null && position.matches( "[\\w.-]+\\.\\d+:\\d+" ) );
   }
 
   @Test

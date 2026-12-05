@@ -16,7 +16,9 @@ import static org.junit.Assert.assertTrue;
 
 /**
  * CDC Input end to end on SQL Server: Get fields, the initial snapshot, then an insert, an update and a delete in
- * commit order, and an idle run. Runs only when -Dcdc.mssql.port points at the test database (see README).
+ * commit order, and an idle run. Runs only when -Dcdc.mssql.port points at the test database (see README). With
+ * -Dcdc.mssql.saPassword it first creates the database, login, table and CDC capture itself, so a bare SQL Server
+ * container (with MSSQL_AGENT_ENABLED=true) is enough.
  */
 @FixMethodOrder( MethodSorters.NAME_ASCENDING )
 public class SqlServerCdcIT {
@@ -32,6 +34,22 @@ public class SqlServerCdcIT {
     String port = System.getProperty( "cdc.mssql.port" );
     Assume.assumeTrue( port != null );
     url = "jdbc:sqlserver://127.0.0.1:" + port + ";databaseName=shop;encrypt=false";
+    String sa = System.getProperty( "cdc.mssql.saPassword" );
+    if ( sa != null ) {
+      String master = "jdbc:sqlserver://127.0.0.1:" + port + ";encrypt=false";
+      CdcRunner.admin( DRIVER, master, "sa", sa,
+        "IF DB_ID('shop') IS NULL CREATE DATABASE shop",
+        "IF SUSER_ID('pdi') IS NULL CREATE LOGIN pdi WITH PASSWORD = '" + PASSWORD + "', CHECK_POLICY = OFF" );
+      CdcRunner.admin( DRIVER, master + ";databaseName=shop", "sa", sa,
+        "IF USER_ID('pdi') IS NULL CREATE USER pdi FOR LOGIN pdi",
+        "ALTER ROLE db_owner ADD MEMBER pdi",
+        "IF (SELECT is_cdc_enabled FROM sys.databases WHERE name = 'shop') = 0 EXEC sys.sp_cdc_enable_db",
+        "IF OBJECT_ID('dbo.customers') IS NULL CREATE TABLE dbo.customers (id INT PRIMARY KEY, name NVARCHAR(100), "
+          + "email NVARCHAR(200), credit_limit DECIMAL(12,2), active BIT, signup_date DATE, updated_at DATETIME2(3), "
+          + "updated_tz DATETIMEOFFSET(3))",
+        "IF (SELECT is_tracked_by_cdc FROM sys.tables WHERE name = 'customers') = 0 EXEC sys.sp_cdc_enable_table "
+          + "@source_schema = N'dbo', @source_name = N'customers', @role_name = NULL, @supports_net_changes = 0" );
+    }
     CdcRunner.sql( DRIVER, url, USER, PASSWORD,
       "DELETE FROM dbo.customers",
       "INSERT INTO dbo.customers VALUES (1, N'Ada', N'ada@example.com', 1500.25, 1, '2024-03-10', "
