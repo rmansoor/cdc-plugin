@@ -81,9 +81,13 @@ public final class ChangeEvents {
     JsonNode root = JSON.readTree( json );
     JsonNode payload = root.has( "payload" ) ? root.path( "payload" ) : root;
     JsonNode schema = root.path( "schema" );
+    if ( !payload.hasNonNull( "op" ) ) {
+      return null; // not a row change: a schema change, heartbeat or transaction marker
+    }
     Operation op = Operation.of( payload.path( "op" ).asText( null ) );
     JsonNode source = payload.path( "source" );
-    String schemaName = text( source.path( "schema" ) );
+    // PostgreSQL and SQL Server name the schema; MySQL has none, so its database names the table (shop.customers)
+    String schemaName = source.hasNonNull( "schema" ) ? text( source.path( "schema" ) ) : text( source.path( "db" ) );
     String tableName = text( source.path( "table" ) );
     String table = schemaName == null ? tableName : schemaName + "." + tableName;
     Instant committed = source.hasNonNull( "ts_ms" ) ? Instant.ofEpochMilli( source.path( "ts_ms" ).asLong() ) : null;

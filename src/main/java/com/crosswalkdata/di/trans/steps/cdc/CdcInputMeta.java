@@ -223,6 +223,7 @@ public class CdcInputMeta extends BaseStepMeta implements StepMetaInterface {
         }
         p.setProperty( "schema.history.internal", "io.debezium.storage.file.history.FileSchemaHistory" );
         p.setProperty( "schema.history.internal.file.filename", history );
+        p.setProperty( "include.schema.changes", "false" ); // DDL events are not rows
         break;
       default:
         p.setProperty( "connector.class", "io.debezium.connector.sqlserver.SqlServerConnector" );
@@ -231,6 +232,7 @@ public class CdcInputMeta extends BaseStepMeta implements StepMetaInterface {
         p.setProperty( "database.encrypt", "false" );
         p.setProperty( "schema.history.internal", "io.debezium.storage.file.history.FileSchemaHistory" );
         p.setProperty( "schema.history.internal.file.filename", history );
+        p.setProperty( "include.schema.changes", "false" ); // DDL events are not rows
         break;
     }
     for ( int i = 0; i < propertyNames.length; i++ ) {
@@ -321,6 +323,9 @@ public class CdcInputMeta extends BaseStepMeta implements StepMetaInterface {
     }
   }
 
+  /** microsoft.sql.Types.DATETIMEOFFSET: the SQL Server driver reports DATETIMEOFFSET with its own type code. */
+  static final int SQLSERVER_DATETIMEOFFSET = -155;
+
   static int pdiType( int sqlType, int scale ) {
     switch ( sqlType ) {
       case java.sql.Types.TINYINT:
@@ -342,6 +347,7 @@ public class CdcInputMeta extends BaseStepMeta implements StepMetaInterface {
         return ValueMetaInterface.TYPE_DATE;
       case java.sql.Types.TIMESTAMP:
       case java.sql.Types.TIMESTAMP_WITH_TIMEZONE:
+      case SQLSERVER_DATETIMEOFFSET:
         return ValueMetaInterface.TYPE_TIMESTAMP;
       case java.sql.Types.BINARY:
       case java.sql.Types.VARBINARY:

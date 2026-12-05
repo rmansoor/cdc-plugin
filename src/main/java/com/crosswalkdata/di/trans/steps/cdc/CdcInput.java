@@ -126,8 +126,9 @@ public class CdcInput extends BaseStep implements StepInterface {
         if ( limitReached() || isStopped() ) {
           break;
         }
-        if ( event.value() != null ) {
-          putRow( data.outputRowMeta, row( ChangeEvents.parse( event.value(), data.zone ) ) );
+        ChangeEvents.Event change = event.value() == null ? null : ChangeEvents.parse( event.value(), data.zone );
+        if ( change != null ) {
+          putRow( data.outputRowMeta, row( change ) );
           data.events++;
           incrementLinesInput();
         }

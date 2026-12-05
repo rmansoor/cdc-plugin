@@ -40,8 +40,8 @@ timestamps without time zone keep their wall-clock value; timestamps with time z
 | Database | Needs |
 |---|---|
 | PostgreSQL 10+ | `wal_level=logical`; a user with `REPLICATION` (and table owner or superuser to create the publication); `REPLICA IDENTITY FULL` on tables if DELETE/UPDATE rows should carry every old column. The step creates the replication slot and a filtered publication (names configurable). |
-| MySQL 8 | `binlog_format=ROW`, `binlog_row_image=FULL`; `REPLICATION SLAVE`, `REPLICATION CLIENT`, `SELECT`; a unique server ID per reader. |
-| SQL Server | CDC enabled on the database and tables (`sys.sp_cdc_enable_db`, `sys.sp_cdc_enable_table`). |
+| MySQL 8 | `binlog_format=ROW`, `binlog_row_image=FULL` (the MySQL 8 defaults); `SELECT`, `RELOAD`, `SHOW DATABASES`, `REPLICATION SLAVE`, `REPLICATION CLIENT`; a unique server ID per reader. Tables are named `database.table`. |
+| SQL Server | SQL Server Agent running; CDC enabled on the database and tables (`sys.sp_cdc_enable_db`, `sys.sp_cdc_enable_table`). Don't name the reading user `cdc`: SQL Server reserves that name for CDC's own schema. Tables are named `schema.table`. The Agent's capture job copies changes a few seconds after commit, so a first run started right after rows were written can deliver some of them twice (in the snapshot and as inserts); targets should upsert by key anyway (see Delivery). |
 
 Any other [Debezium connector property](https://debezium.io/documentation/reference/2.7/) can be set on the
 Advanced tab (for example `slot.drop.on.stop`, `heartbeat.interval.ms`, `column.exclude.list`). A PostgreSQL slot
@@ -59,12 +59,36 @@ docker run -d --name pdi-cdc-pg -e POSTGRES_USER=cdc -e POSTGRES_PASSWORD=cdcpas
 ./pan.sh -file=<repo>/samples/capture-customer-changes.ktr -param:CDC_HOST=127.0.0.1 -param:CDC_PORT=5433 -param:CDC_PASSWORD=cdcpass
 ```
 
-## Verified (PostgreSQL 16, PDI CE 10.1)
+## Verified
 
-Initial snapshot of 3 rows; then insert, update and delete captured once each, in commit order; a run where a
-downstream step failed committed nothing and the next run re-delivered exactly those 2 changes; an idle run captured
-0 changes; values (exact decimals, naive and zoned timestamps across a DST change) correct; the password never
-appears in the log. `mvn package` runs the parser and configuration tests; with
-`-Dcdc.pg.port=<port>` it also tests Get fields against the database.
+**PostgreSQL 16, PDI CE 10.1 (Pan):** initial snapshot of 3 rows; then insert, update and delete captured once
+each, in commit order; a run where a downstream step failed committed nothing and the next run re-delivered exactly
+those 2 changes; an idle run captured 0 changes; values (exact decimals, naive and zoned timestamps across a DST
+change) correct; the password never appears in the log.
 
-MySQL and SQL Server use the same engine and are configured, but have not been tested end to end yet.
+**MySQL 8.0 and SQL Server 2022 (the step in a real transformation, `MySqlCdcIT` and `SqlServerCdcIT`):** Get fields
+maps every column type; the first run snapshots the existing rows with exact decimals, booleans, dates, wall-clock
+`DATETIME`/`DATETIME2` (inside a DST gap) and exact `DATETIMEOFFSET` instants; the next run captures an insert, an
+update and a delete in commit order, the delete carrying the old row, with binlog `file:position` or change-LSN
+positions; an idle run captures nothing.
+
+## Tests
+
+`mvn package` runs the parser, configuration and license tests. The database tests run against local containers
+when their port is given:
+
+```bash
+# MySQL 8
+docker run -d --name pdi-cdc-mysql -e MYSQL_ROOT_PASSWORD=rootpass -e MYSQL_DATABASE=shop -e MYSQL_USER=cdc \
+  -e MYSQL_PASSWORD=cdcpass -p 127.0.0.1:13306:3306 mysql:8.0 --server-id=1 --log-bin=mysql-bin --binlog-format=ROW
+# then as root: GRANT SELECT, RELOAD, SHOW DATABASES, REPLICATION SLAVE, REPLICATION CLIENT ON *.* TO 'cdc'@'%';
+# and create shop.customers (columns in MySqlCdcIT)
+
+# SQL Server 2022 (on Apple silicon add --platform linux/amd64)
+docker run -d --name pdi-cdc-mssql -e ACCEPT_EULA=Y -e 'MSSQL_SA_PASSWORD=<sa password>' -e MSSQL_AGENT_ENABLED=true \
+  -p 127.0.0.1:11433:1433 mcr.microsoft.com/mssql/server:2022-latest
+# then create database shop, login/user pdi (db_owner), dbo.customers (columns in SqlServerCdcIT),
+# EXEC sys.sp_cdc_enable_db; EXEC sys.sp_cdc_enable_table @source_schema='dbo', @source_name='customers', @role_name=NULL;
+
+mvn test '-Dtest=*Test,*IT' -Dcdc.mysql.port=13306 -Dcdc.mssql.port=11433 [-Dcdc.pg.port=5433]
+```

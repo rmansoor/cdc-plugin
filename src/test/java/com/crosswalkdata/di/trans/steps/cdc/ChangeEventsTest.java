@@ -69,6 +69,16 @@ public class ChangeEventsTest {
     assertEquals( ChangeEvents.Operation.SNAPSHOT, ChangeEvents.parse( event( "r", "null", ROW ), NY ).operation );
   }
 
+  /** MySQL sends schema changes (no "op") alongside rows, and names tables by database instead of schema. */
+  @Test
+  public void eventsWithoutAnOperationAreNotRowsAndMySqlTablesUseTheDatabase() throws Exception {
+    assertNull( ChangeEvents.parse( "{\"schema\":{},\"payload\":{\"source\":{\"db\":\"shop\"},"
+      + "\"ddl\":\"CREATE TABLE customers (id INT)\",\"tableChanges\":[]}}", NY ) );
+    ChangeEvents.Event e = ChangeEvents.parse( "{\"payload\":{\"op\":\"c\",\"after\":{\"id\":1},"
+      + "\"source\":{\"db\":\"shop\",\"table\":\"customers\",\"file\":\"mysql-bin.000003\",\"pos\":157}}}", NY );
+    assertEquals( "shop.customers", e.table );
+  }
+
   @Test
   public void conversionToFieldTypes() throws Exception {
     assertEquals( "7", CdcInput.convert( 7L, new ValueMetaString( "x" ) ) );
