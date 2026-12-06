@@ -52,7 +52,8 @@ public class CdcInput extends BaseStep implements StepInterface {
     data = (CdcInputData) sdi;
     // License gate first: no connection, request or other side effect happens before it allows the run.
     try {
-      PluginLicense.require( getStepname() );
+      // Writes files / captures changes: a preview without a license is refused, never capped (CWDI-163).
+      PluginLicense.forStep( this, false );
     } catch ( org.pentaho.di.core.exception.KettleException denied ) {
       logError( denied.getMessage() );
       setErrors( 1 );
