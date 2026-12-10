@@ -53,9 +53,10 @@ public class ChangeEventsTest {
     assertEquals( 7L, e.get( "ID" ) );
     assertEquals( new BigDecimal( "12345.60" ), e.get( "amount" ) );
     assertEquals( java.util.Date.from( java.time.LocalDate.of( 2025, 12, 3 ).atStartOfDay( NY ).toInstant() ), e.get( "day" ) );
-    // naive timestamp: the wall clock 2026-11-01 06:30:00.123456, interpreted in the JVM zone
+    // naive timestamp: the wall clock 2026-11-01 06:30:00.123456, interpreted in the zone given to parse (not the
+    // JVM's default zone, so the test passes on any machine)
     java.sql.Timestamp local = (java.sql.Timestamp) e.get( "local_ts" );
-    assertEquals( java.time.LocalDateTime.of( 2026, 11, 1, 6, 30, 0, 123456000 ), local.toLocalDateTime() );
+    assertEquals( java.time.LocalDateTime.of( 2026, 11, 1, 6, 30, 0, 123456000 ).atZone( NY ).toInstant(), local.toInstant() );
     assertEquals( Instant.parse( "2026-11-01T06:30:00.123456Z" ), ( (java.sql.Timestamp) e.get( "zoned_ts" ) ).toInstant() );
     assertArrayEquals( new byte[] { 0, 1, (byte) 255 }, (byte[]) e.get( "payload" ) );
     assertEquals( true, e.get( "active" ) );
