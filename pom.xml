@@ -6,7 +6,7 @@
 
   <groupId>com.crosswalkdata.pdi</groupId>
   <artifactId>cdc-plugin</artifactId>
-  <version>1.0.0-SNAPSHOT</version>
+  <version>0.1.0-SNAPSHOT</version>
   <name>CDC plugin for PDI (Debezium)</name>
   <description>CDC Input step for Pentaho Data Integration: log-based change data capture from PostgreSQL, MySQL and SQL Server with embedded Debezium.</description>
 
