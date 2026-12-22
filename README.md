@@ -87,3 +87,11 @@ docker run -d --name pdi-cdc-mssql -e ACCEPT_EULA=Y -e 'MSSQL_SA_PASSWORD=<sa pa
 mvn test '-Dtest=*Test,*IT' -Dcdc.mysql.port=13306 -Dcdc.mysql.rootPassword=rootpass \
   -Dcdc.mssql.port=11433 '-Dcdc.mssql.saPassword=<sa password>'   # and/or -Dcdc.pg.port=5433
 ```
+
+## Plugin package (.hpk)
+
+CI also builds `cdc-plugin-<version>.hpk`, the package the Helix Plugin Manager installs (`pdi-plugins install`, Tray,
+the Helix server). Its manifest is [helix-plugin.json](helix-plugin.json); the build writes the version into it. The
+`kettle-lines` job checks that the plugin compiles to the same classes against every Kettle line the manifest names
+(9.4, 10.1, 11.1), so one package serves them all. The package is kept with the build artifacts only; it is not
+published or signed yet.
