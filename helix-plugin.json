@@ -1,0 +1,23 @@
+{
+  "manifestVersion": 1,
+  "id": "cdc-plugin",
+  "name": "Change data capture",
+  "version": "0.0.0",
+  "vendor": "Helix",
+  "description": "CDC Input step: log-based change data capture from PostgreSQL, MySQL and SQL Server (Debezium).",
+  "kind": "pdi",
+  "license": "plugin.cdc",
+  "requires": {
+    "kettle": [
+      "9.4",
+      "10.1",
+      "11.1"
+    ],
+    "java": 11
+  },
+  "provides": {
+    "steps": [
+      "CdcInput"
+    ]
+  }
+}
