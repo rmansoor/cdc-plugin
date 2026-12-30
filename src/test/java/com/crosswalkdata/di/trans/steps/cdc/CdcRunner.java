@@ -70,6 +70,7 @@ final class CdcRunner {
 
   /** One batch run: until the idle timeout. Returns each row as field name to value, in order. */
   List<Map<String, Object>> run() throws Exception {
+    PluginLicenseTestSupport.allow(); // these tests are about capture; PluginLicenseTest covers the license gate
     TransMeta transMeta = new TransMeta();
     transMeta.setName( "cdc-it" );
     StepMeta step = new StepMeta( "cdc", meta );
@@ -93,7 +94,11 @@ final class CdcRunner {
       }
     } );
     trans.startThreads();
-    trans.waitUntilFinished();
+    try {
+      trans.waitUntilFinished();
+    } finally {
+      PluginLicenseTestSupport.reset();
+    }
     if ( trans.getErrors() > 0 ) {
       throw new AssertionError( "The CDC transformation failed; see the log above" );
     }

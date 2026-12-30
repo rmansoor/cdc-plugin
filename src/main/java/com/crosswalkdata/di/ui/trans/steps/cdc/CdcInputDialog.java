@@ -86,6 +86,7 @@ public class CdcInputDialog extends BaseStepDialog implements StepDialogInterfac
     wCancel = new Button( shell, SWT.PUSH );
     wCancel.setText( msg( "System.Button.Cancel" ) );
     setButtonPositions( new Button[] { wOK, wGet, wCancel }, margin, null );
+    org.eclipse.swt.widgets.Control wLicense = com.crosswalkdata.di.trans.steps.cdc.LicenseBanner.above( shell, wOK, margin );
 
     CTabFolder tabs = new CTabFolder( shell, SWT.BORDER );
     props.setLook( tabs, PropsUI.WIDGET_STYLE_TAB );
@@ -93,7 +94,7 @@ public class CdcInputDialog extends BaseStepDialog implements StepDialogInterfac
     fdTabs.left = new FormAttachment( 0, 0 );
     fdTabs.right = new FormAttachment( 100, 0 );
     fdTabs.top = new FormAttachment( wStepname, margin * 2 );
-    fdTabs.bottom = new FormAttachment( wOK, -margin * 2 );
+    fdTabs.bottom = new FormAttachment( wLicense, -margin * 2 );
     tabs.setLayoutData( fdTabs );
 
     Composite connection = tab( tabs, "CdcInputDialog.Tab.Connection" );
@@ -254,6 +255,7 @@ public class CdcInputDialog extends BaseStepDialog implements StepDialogInterfac
 
   /** Lists the columns of the first configured table, read over JDBC. */
   private void getFields() {
+    // Reading a table's columns (no rows, no replication) is design time: free without a license (CWDI-161).
     CdcInputMeta meta = new CdcInputMeta();
     meta.setDefault();
     getInfo( meta );
